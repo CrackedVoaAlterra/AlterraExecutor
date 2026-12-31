@@ -1,0 +1,42 @@
+name: Build Alterra Lua Dylib
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v5
+
+      - name: Download Lua 5.5.1 Source
+        run: |
+          curl -L -R -O https://lua.org
+          tar zxf lua-5.5.1.tar.gz
+          rm -f lua-5.5.1/src/lua.c lua-5.5.1/src/luac.c
+
+      - name: Compile Alterra.dylib (arm64)
+        run: |
+          mkdir -p build
+          clang -dynamiclib -arch arm64 \
+            -isysroot $(xcrun --sdk iphoneos --show-sdk-path) \
+            -miphoneos-version-min=15.0 \
+            -Ilua-5.5.1/src \
+            -framework Foundation -framework UIKit \
+            lua-5.5.1/src/*.c AlterraGUI.m \
+            -o build/Alterra.dylib
+
+      - name: Ad-Hoc Sign Dylib
+        run: |
+          codesign -f -s - build/Alterra.dylib
+
+      - name: Upload Alterra.dylib Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: Alterra-dylib
+          path: build/Alterra.dylib
+          if-no-files-found: error
